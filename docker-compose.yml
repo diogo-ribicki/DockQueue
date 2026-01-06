@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: dockqueue-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: DockQueueDb
+    ports:
+      - "15432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dockqueue-network
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: dockqueue-api
+    ports:
+      - "8080:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:8080
+      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=DockQueueDb;Username=postgres;Password=password;Pooling=true;Minimum Pool Size=1;Maximum Pool Size=20
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - dockqueue-network
+
+volumes:
+  postgres_data:
+
+networks:
+  dockqueue-network:
+    driver: bridge
